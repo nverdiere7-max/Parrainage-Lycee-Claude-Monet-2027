@@ -18,7 +18,7 @@ from scipy.integrate import solve_ivp
 R = 8.314            # J/(mol.K)
 K0 = 1.6e7           # facteur pré-exponentiel (min^-1)  — Asiedu et al.
 EA = 50.5e3          # énergie d'activation (J/mol)       — Asiedu et al.
-DH = -53.4e3         # enthalpie de réaction (J/mol)      — Asiedu et al.
+ER = -53.4e3         # énergie molaire de réaction (J/mol) — Asiedu et al.
 CP_ANHYDRIDE = 189.7   # capacité calorifique molaire de l'anhydride (J/(mol.K))  — Asiedu et al.
 CP_EAU = 75.4          # capacité calorifique molaire de l'eau (J/(mol.K))        — Asiedu et al.
 M_ANHYDRIDE = 102.09   # masse molaire de l'anhydride (g/mol)
@@ -73,7 +73,7 @@ def second_membre(t, y, p):
     Ctot = capacite_thermique(p["n0"], p["n_eau"])           # J/K
     vitesse = k(T) * n                                       # mol/min
     dn = -vitesse
-    chaleur_produite = (-DH) * vitesse / Ctot                # K/min
+    chaleur_produite = (-ER) * vitesse / Ctot                # K/min
     chaleur_evacuee = ua_effectif(t, p) * 60 * (T - Te) / Ctot   # K/min
     return [dn, chaleur_produite - chaleur_evacuee]
 
@@ -139,7 +139,7 @@ SCENARIOS = {
         vers_param=lambda x: {"perte": x / 100},
         explication="La pompe du fluide de refroidissement ralentit ou s'arrête. Une perte de x % "
                     "signifie que l'enveloppe n'évacue plus que (100 − x) % de la chaleur qu'elle "
-                    "évacuerait normalement à la même température : UA est multiplié par (1 − x/100). "
+                    "évacuerait normalement à la même température : $U_A$ est multiplié par (1 − x/100). "
                     "L'enveloppe n'évacue plus (ou presque plus) la chaleur."),
     "Fluide de refroidissement trop chaud": dict(
         cle="Te", label="Température du fluide de refroidissement (°C)",
@@ -190,20 +190,156 @@ Il se produit la réaction suivante, qui dégage de la chaleur :
 
     st.header("Le modèle mathématique")
     st.markdown("On note $n(t)$ la quantité d'anhydride restante (en mol) et $T(t)$ la température du mélange.")
-    st.markdown("1. Le réactif est consommé (l'eau est en large excès) :")
+    st.markdown("1. Le réactif est consommé. L'eau étant en large excès, la vitesse suit une loi "
+                "d'ordre 1 :")
     st.latex(r"\frac{dn}{dt} = -k(T)\,n \qquad \text{avec} \qquad "
-             r"k(T) = k_0\, e^{-E_a/(R\,T)} \quad \text{(loi d'Arrhenius)}")
-    st.markdown("2. Bilan thermique :")
-    st.latex(r"C_{\text{th}}\,\frac{dT}{dt} = \underbrace{(-\Delta H)\,k(T)\,n}_{\text{chaleur produite}}"
-             r"\;-\;\underbrace{UA\,(T - T_e)}_{\text{chaleur évacuée}}")
+             r"k(T) = k_0\, e^{-E_a/(R\,T)}")
+    st.markdown("La constante de vitesse $k$ dépend de la température. La formule ci-dessus, "
+                "appelée loi d'Arrhenius, est donnée : on l'utilise sans la démontrer.")
+    st.markdown("2. Bilan thermique. Le mélange reçoit la puissance produite par la réaction et cède "
+                "une puissance à l'enveloppe :")
+    st.latex(r"C_{\text{th}}\,\frac{dT}{dt} = \underbrace{|E_r|\,k(T)\,n}_{\text{puissance produite}}"
+             r"\;-\;\underbrace{U_A\,(T - T_e)}_{\text{puissance évacuée}}")
     st.markdown("où $C_{\\text{th}}$ est la capacité thermique du contenu du réacteur : l'énergie qu'il "
                 "faut lui fournir pour l'échauffer de 1 °C. Elle dépend de ce qu'on a versé :")
-    st.latex(r"C_{\text{th}} = n_0\, c_{\text{anhydride}} + n_{\text{eau}}\, c_{\text{eau}}")
+    st.latex(r"C_{\text{th}} = n_0\, C_{m,\text{anhydride}} + n_{\text{eau}}\, C_{m,\text{eau}}")
+    st.markdown("avec :\n"
+                "- $n_0$ : la quantité d'anhydride versée au départ (en mol) ;\n"
+                "- $n_{\\text{eau}}$ : la quantité d'eau versée (en mol) ;\n"
+                "- $C_{m,\\text{anhydride}}$ et $C_{m,\\text{eau}}$ : les capacités thermiques molaires de "
+                "l'anhydride et de l'eau, c'est-à-dire l'énergie qu'il faut fournir à une mole pour "
+                "l'échauffer de 1 °C (en J·mol⁻¹·K⁻¹).")
+
+    st.subheader("D'où viennent les termes du bilan thermique ?")
     st.markdown("""
-Le cercle vicieux de l'emballement : plus il fait chaud, plus $k(T)$ est grand, donc plus la réaction
+**La puissance produite par la réaction.** L'énergie molaire de réaction $E_r = -53{,}4$ kJ/mol est
+négative : chaque mole d'anhydride qui réagit libère $|E_r| = 53{,}4$ kJ. Pendant une petite durée
+$\\Delta t$, il réagit $k(T)\\,n\\,\\Delta t$ moles d'anhydride (c'est la loi de vitesse). L'énergie
+libérée vaut donc $|E_r|\\,k(T)\\,n\\,\\Delta t$, et la puissance, qui est l'énergie libérée par unité
+de temps ($P = E / \\Delta t$), vaut
+""")
+    st.latex(r"P_{\text{produite}} = |E_r|\,k(T)\,n")
+    st.markdown("""
+Pour obtenir des watts (joules par seconde), il faut prendre $k$ en s⁻¹ : on divise la valeur en
+min⁻¹ par 60.
+
+**La puissance évacuée : la loi de Newton.** Le flux thermique cédé par le mélange à l'enveloppe s'écrit
+""")
+    st.latex(r"\Phi = h\,S\,(T - T_e)")
+    st.markdown(f"""
+où $h$ est le coefficient d'échange thermique (en W·m⁻²·K⁻¹) et $S$ la surface d'échange entre le
+mélange et l'enveloppe (en m²). Dans l'application, on note simplement $U_A = h \\times S$, en W/K :
+c'est l'efficacité du refroidissement, qui vaut {fr(NOMINAL['UA'], 0)} W/K en fonctionnement normal.
+
+**Le bilan.** Pendant $\\Delta t$, l'énergie du mélange varie de $C_{{\\text{{th}}}}\\,\\Delta T$. Elle est égale
+à l'énergie reçue moins l'énergie cédée : $C_{{\\text{{th}}}}\\,\\Delta T = (P_{{\\text{{produite}}}} - \\Phi)\\,\\Delta t$.
+En divisant par $\\Delta t$ et en faisant tendre $\\Delta t$ vers 0, on obtient l'équation du bilan thermique.
+""")
+    st.markdown("""
+**Le cercle vicieux de l'emballement :** plus il fait chaud, plus $k(T)$ est grand, donc plus la réaction
 va vite, donc plus elle produit de chaleur... et plus il fait chaud. L'emballement survient quand la chaleur
 produite l'emporte durablement sur la chaleur évacuée.
 """)
+
+    st.header("Lien avec le cours de terminale")
+
+    st.subheader("Quantité de matière ou concentration ?")
+    st.markdown(f"""
+Le cours travaille avec la concentration $[A]$ et la vitesse $v = -\\dfrac{{d[A]}}{{dt}} = k\\,[A]$.
+Ici, on travaille avec la quantité de matière $n$. Comme le volume $V$ du mélange ne change pas
+pendant la réaction, $n = [A] \\times V$, et les deux écritures sont équivalentes :
+""")
+    st.latex(r"\frac{dn}{dt} = -k\,n \iff \frac{d[A]}{dt} = -k\,[A] \iff \frac{d[A]}{dt} + k\,[A] = 0")
+    st.markdown("""
+**Attention aux unités :** dans l'application, le temps est en minutes, donc $k$ est en min⁻¹.
+""")
+
+    st.subheader("À température constante")
+    c_g, c_d = st.columns([1, 2])
+    with c_g:
+        T_cours = st.slider("Température constante (°C)", 15, 70, 25, 1, key="T_cours")
+        k_min = k(T_cours + 273.15)
+        t_demi = np.log(2) / k_min
+        st.markdown(f"""
+k = {fr(k_min, 4)} min⁻¹, soit {fr(k_min / 60 * 1e4, 2)} × 10⁻⁴ s⁻¹
+
+Temps de demi-réaction : t½ = ln 2 / k = {fr(t_demi)} min
+
+La tangente à l'origine coupe l'axe des temps en τ = 1 / k = {fr(1 / k_min)} min.
+""")
+        st.markdown("Si la température restait constante, on aurait :")
+        st.latex(r"n(t) = n_0\, e^{-k t}")
+    with c_d:
+        tmax_c = max(60.0, min(4 * t_demi, 300.0))
+        tc = np.linspace(0, tmax_c, 400)
+        n0c = NOMINAL["n0"]
+        fig_c = go.Figure()
+        fig_c.add_trace(go.Scatter(x=tc, y=n0c * np.exp(-k_min * tc), mode="lines",
+                                   line=dict(color="#2c6fbb", width=3), name="n(t) = n₀ e^(−kt)"))
+        fig_c.add_trace(go.Scatter(x=[0, 1 / k_min], y=[n0c, 0], mode="lines",
+                                   line=dict(color="#c0392b", dash="dash"), name="tangente à l'origine"))
+        for m_, lab in ((1, "n₀/2"), (2, "n₀/4")):
+            fig_c.add_trace(go.Scatter(x=[0, m_ * t_demi, m_ * t_demi], y=[n0c / 2 ** m_] * 2 + [0],
+                                       mode="lines", line=dict(color="grey", dash="dot", width=1),
+                                       showlegend=False))
+            fig_c.add_annotation(x=0, y=n0c / 2 ** m_, text=lab, showarrow=False, xanchor="right")
+        fig_c.add_annotation(x=t_demi, y=0, text="t½", showarrow=False, yanchor="top")
+        fig_c.update_layout(height=380, xaxis_title="temps (min)", yaxis_title="anhydride restant (mol)",
+                            xaxis_range=[0, tmax_c], yaxis_range=[0, n0c * 1.05],
+                            legend=dict(orientation="h", y=-0.2), margin=dict(t=20))
+        st.plotly_chart(fig_c, width="stretch", key="g_cours")
+
+    st.subheader("Dans le réacteur, la température change : plus d'exponentielle")
+    st.markdown("""
+Dans le réacteur, la réaction chauffe le mélange : $T$ augmente, donc $k(T)$ augmente, donc la réaction
+accélère. Les deux équations du modèle sont liées : on ne peut plus résoudre la première sans connaître
+la température, ni la seconde sans connaître $n$. Il n'existe pas de formule comme $n_0 e^{-kt}$.
+
+C'est pourquoi l'application calcule la solution pas à pas, à partir des dérivées : c'est l'idée de la
+méthode d'Euler, avec une méthode plus précise.
+""")
+    t_r, n_r, T_r, _, _ = simuler(NOMINAL["n0"], NOMINAL["n_eau"], NOMINAL["T0"], NOMINAL["Te"],
+                                 NOMINAL["UA"], None, 0.0)
+    fig_r = make_subplots(rows=1, cols=2, subplot_titles=("Anhydride restant (mol)", "Température (°C)"))
+    fig_r.add_trace(go.Scatter(x=t_r, y=NOMINAL["n0"] * np.exp(-k(NOMINAL["T0"] + 273.15) * t_r),
+                               mode="lines", line=dict(color="grey", dash="dash"),
+                               name="si T restait à 25 °C"), row=1, col=1)
+    fig_r.add_trace(go.Scatter(x=t_r, y=n_r, mode="lines", line=dict(color="#2c6fbb", width=3),
+                               name="dans le réacteur (fonctionnement normal)"), row=1, col=1)
+    fig_r.add_trace(go.Scatter(x=t_r, y=T_r, mode="lines", line=dict(color="#c0392b", width=3),
+                               showlegend=False), row=1, col=2)
+    fig_r.update_xaxes(title_text="temps (min)")
+    fig_r.update_layout(height=360, legend=dict(orientation="h", y=-0.25), margin=dict(t=40))
+    st.plotly_chart(fig_r, width="stretch", key="g_reacteur")
+    st.caption("Le réacteur s'échauffe un peu : la réaction va plus vite que si la température restait à 25 °C.")
+
+    st.subheader("Le refroidissement : la loi de Newton")
+    st.markdown("""
+Le terme $U_A\\,(T - T_e)$ est la loi de Newton : le mélange cède d'autant plus de chaleur à l'enveloppe
+qu'il est plus chaud qu'elle. Quand tout l'anhydride a réagi, il n'y a plus de chaleur produite, et le
+bilan thermique devient une équation du cours de mathématiques, de la forme $y' = ay + b$ :
+""")
+    st.latex(r"C_{\text{th}}\,\frac{dT}{dt} = -U_A\,(T - T_e) \qquad \Longrightarrow \qquad "
+             r"T(t) = T_e + (T_1 - T_e)\, e^{-(t - t_1)/\theta} \quad \text{avec} \quad "
+             r"\theta = \frac{C_{\text{th}}}{U_A}")
+    Cth_nom = capacite_thermique(NOMINAL["n0"], NOMINAL["n_eau"])
+    theta = Cth_nom / (60 * NOMINAL["UA"])
+    t_p, n_p, T_p, _, _ = simuler(NOMINAL["n0"], NOMINAL["n_eau"], 50.0, NOMINAL["Te"], NOMINAL["UA"], None, 0.0)
+    i1 = int(np.argmax(n_p < 0.02 * NOMINAL["n0"]))
+    t1, T1 = t_p[i1], T_p[i1]
+    fig_n = go.Figure()
+    fig_n.add_trace(go.Scatter(x=t_p, y=T_p, mode="lines", line=dict(color="#c0392b", width=3),
+                               name="simulation (mélange chargé à 50 °C)"))
+    tn = t_p[i1:]
+    fig_n.add_trace(go.Scatter(x=tn, y=NOMINAL["Te"] + (T1 - NOMINAL["Te"]) * np.exp(-(tn - t1) / theta),
+                               mode="lines", line=dict(color="black", dash="dash"), name="loi de Newton"))
+    fig_n.add_vline(x=t1, line=dict(color="grey", dash="dot"),
+                    annotation_text="l'anhydride a presque entièrement réagi")
+    fig_n.update_layout(height=360, xaxis_title="temps (min)", yaxis_title="T (°C)",
+                        legend=dict(orientation="h", y=-0.25), margin=dict(t=20))
+    st.plotly_chart(fig_n, width="stretch", key="g_newton")
+    st.caption(f"Ici $\\theta = C_{{\\text{{th}}}} / U_A$ = {Cth_nom:.0f} / {NOMINAL['UA']:.0f} ≈ {Cth_nom / NOMINAL['UA']:.0f} s, "
+               f"soit environ {fr(theta)} min. Après la fin de la réaction, la simulation suit bien la loi de Newton.")
 
     st.header("Les paramètres")
     st.markdown(f"""
@@ -211,18 +347,18 @@ produite l'emporte durablement sur la chaleur évacuée.
 |---|---|---|
 | $k_0$ | facteur pré-exponentiel | {K0:.1e} min⁻¹ |
 | $E_a$ | énergie d'activation | {EA/1000:.1f} kJ/mol |
-| $\\Delta H$ | enthalpie de réaction | {DH/1000:.1f} kJ/mol |
-| $c_{{\\text{{anhydride}}}}$ | capacité thermique molaire de l'anhydride | {CP_ANHYDRIDE} J/(mol·K) |
-| $c_{{\\text{{eau}}}}$ | capacité thermique molaire de l'eau | {CP_EAU} J/(mol·K) |
+| $E_r$ | énergie molaire de réaction | {ER/1000:.1f} kJ/mol |
+| $C_{{m,\\text{{anhydride}}}}$ | capacité thermique molaire de l'anhydride | {CP_ANHYDRIDE} J/(mol·K) |
+| $C_{{m,\\text{{eau}}}}$ | capacité thermique molaire de l'eau | {CP_EAU} J/(mol·K) |
 | $n_0$ | quantité initiale d'anhydride | {fr(NOMINAL['n0'])} mol |
 | $n_{{\\text{{eau}}}}$ | quantité d'eau | {fr(NOMINAL['n_eau'], 0)} mol |
 | $C_{{\\text{{th}}}}$ | capacité thermique du contenu | {capacite_thermique(NOMINAL['n0'], NOMINAL['n_eau']):.0f} J/K |
 | $T_0$ | température initiale | {NOMINAL['T0']:.0f} °C |
 | $T_e$ | température du fluide de refroidissement | {NOMINAL['Te']:.0f} °C |
-| $UA$ | efficacité de l'échange thermique | {NOMINAL['UA']:.0f} W/K |
+| $U_A$ | efficacité de l'échange thermique | {NOMINAL['UA']:.0f} W/K |
 
 *Valeurs cinétiques : Asiedu, Hildebrandt et Glasser (hydrolyse de l'anhydride acétique en vase Dewar).
-Enthalpie cohérente avec le NIST WebBook.*
+Énergie molaire de réaction cohérente avec le NIST WebBook, qui la note ΔrH (enthalpie de réaction).*
 """)
 
     st.header("Les fautes possibles")
@@ -350,7 +486,7 @@ with onglet_simu:
         AIDE = st.checkbox("Aide : afficher les zones d'emballement", value=False, key="aide")
 
         with st.expander("Autres paramètres (valeurs nominales)"):
-            p["UA"] = st.slider("UA (W/K)", 2.0, 30.0, float(p["UA"]), 0.5)
+            p["UA"] = st.slider("$U_A$ (W/K)", 2.0, 30.0, float(p["UA"]), 0.5)
 
     t, n, T, dT, d2T = simuler(p["n0"], p["n_eau"], p["T0"], p["Te"], p["UA"],
                                p["t_panne"], p["perte"])
@@ -433,7 +569,7 @@ température maximale atteinte pendant l'essai à ce seuil.
     if nom2 == "Panne du refroidissement":
         t_panne2 = float(c_c.slider("Instant de la panne (min)", 0, 40, 10, 1, key="tp2"))
     with st.expander("Modifier le refroidissement du réacteur"):
-        UA2 = st.slider("Efficacité de l'échange thermique UA (W/K)", 2.0, 30.0,
+        UA2 = st.slider("Efficacité de l'échange thermique $U_A$ (W/K)", 2.0, 30.0,
                         float(NOMINAL["UA"]), 0.5, key="ua2")
     st.caption(sc2["explication"])
 
@@ -537,7 +673,7 @@ On voit ainsi d'un coup d'œil quelles valeurs du paramètre sont sans danger et
         st.markdown("""
 1. Comparez les quatre fautes : laquelle a la plus petite marge de sécurité ? Laquelle est la plus dangereuse ?
 2. Baissez le seuil de 60 °C à 50 °C. Que devient la valeur critique ? Pourquoi ?
-3. Améliorez puis dégradez le refroidissement (UA). Comment la valeur critique évolue-t-elle ?
+3. Améliorez puis dégradez le refroidissement ($U_A$). Comment la valeur critique évolue-t-elle ?
 4. Pour la panne du refroidissement, changez l'instant de la panne. Une panne est-elle toujours dangereuse ?
 5. La température maximale augmente-t-elle régulièrement avec la gravité de la faute, ou y a-t-il des
    valeurs où elle « décolle » plus vite ?
