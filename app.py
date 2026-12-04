@@ -186,6 +186,8 @@ pour 10 moles d'eau et environ {fr(volume_L(NOMINAL['n0'], NOMINAL['n_eau']))} L
 Il se produit la réaction suivante, qui dégage de la chaleur :
 """)
     st.latex(r"(\mathrm{CH_3CO})_2\mathrm{O} + \mathrm{H_2O} \longrightarrow 2\,\mathrm{CH_3COOH}")
+    st.markdown("L'anhydride acétique réagit avec l'eau pour former de l'acide éthanoïque, aussi appelé "
+                "acide acétique : c'est l'acide présent dans le vinaigre.")
     st.markdown("Une sonde mesure la température du mélange. C'est la seule grandeur mesurée.")
 
     st.header("Le modèle mathématique")
