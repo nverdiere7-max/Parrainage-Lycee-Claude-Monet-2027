@@ -622,6 +622,8 @@ ou « refusé » en se trompant le moins possible... et retrouver ainsi la règl
 
     with st.expander("Le calcul pour un candidat"):
         i = st.number_input("Numéro du candidat", 1, len(ECRIT), 1) - 1
+        st.markdown(f"Candidat n° {i + 1} : **{fr(ECRIT[i], 1)}** à l'écrit et **{fr(ORAL[i], 1)}** à l'oral "
+                    f"(notes sur 20). Étiquette : $y = {int(ADMIS[i])}$.")
         z = w1 * X_EXAMEN[i, 0] + w2 * X_EXAMEN[i, 1] + b
         st.latex(rf"x_1 = \frac{{{frl(ECRIT[i], 1)}}}{{20}} = {frl(X_EXAMEN[i, 0], 3)} \qquad "
                  rf"x_2 = \frac{{{frl(ORAL[i], 1)}}}{{20}} = {frl(X_EXAMEN[i, 1], 3)}")
@@ -672,6 +674,7 @@ with o2:
         figure(fig, "graphique_2")
         st.markdown(f"σ({fr(z0, 1)}) = {fr(sigmoide(z0), 3)}")
     with c_d:
+        st.markdown("#### Même frontière, plus ou moins sûr de lui")
         st.markdown("""
 On part des réglages $w_1$, $w_2$ et $b$ choisis dans l'onglet 1. On choisit un nombre $k > 0$
 et on remplace chaque réglage par ce réglage multiplié par $k$ :
@@ -680,8 +683,8 @@ et on remplace chaque réglage par ce réglage multiplié par $k$ :
         k = st.select_slider("Valeur de k", [0.25, 0.5, 1, 2, 5, 10], value=1)
         w1, w2, b = st.session_state["w1"], st.session_state["w2"], st.session_state["b"]
         st.latex(rf"w_1' = {frl(k, 2 if k < 1 else 0)} \times {frl(w1, 1)} = {frl(k * w1, 2)} \qquad "
-                 rf"w_2' = {frl(k, 2 if k < 1 else 0)} \times {frl(w2, 1)} = {frl(k * w2, 2)} \qquad "
-                 rf"b' = {frl(k, 2 if k < 1 else 0)} \times {frl(b, 1)} = {frl(k * b, 2)}")
+                 rf"w_2' = {frl(k, 2 if k < 1 else 0)} \times {frl(w2, 1)} = {frl(k * w2, 2)}")
+        st.latex(rf"b' = {frl(k, 2 if k < 1 else 0)} \times ({frl(b, 1)}) = {frl(k * b, 2)}")
         st.markdown("""
 Le neurone calcule alors $z' = w_1' x_1 + w_2' x_2 + b' = k\\,(w_1 x_1 + w_2 x_2 + b) = k\\,z$ :
 chaque nombre $z$ est multiplié par $k$, puis passe dans la sigmoïde.
@@ -690,12 +693,35 @@ chaque nombre $z$ est multiplié par $k$, puis passe dans la sigmoïde.
                                      LECTURE_CARTE + "<br>Comparez la largeur de la zone pâle autour des pointillés "
                                      "quand k change."),
                "graphique_3")
+        p_k = neurone(X_EXAMEN, k * w1, k * w2, k * b)
+        m1, m2 = st.columns(2)
+        m1.metric("Bonnes réponses", f"{100 * score(p_k, ADMIS):.0f} %".replace(".", ","))
+        m2.metric("Coût C (onglet 3)", fr(cout(p_k, ADMIS), 3))
+        st.caption("Changez k : le pourcentage de bonnes réponses ne bouge pas, le coût si.")
     with st.expander("Questions"):
         st.markdown("""
 1. Quelles sont les limites de $\\sigma(z)$ quand $z$ tend vers $+\\infty$ et vers $-\\infty$ ?
 2. Pour quelle valeur de $z$ a-t-on $\\sigma(z) = 0{,}5$ ? Pourquoi la frontière correspond-elle à $z = 0$ ?
 3. Étudiez le sens de variation de $\\sigma$. Calculez $\\sigma'(z)$ et montrez que $\\sigma'(z) = \\sigma(z)\\,(1 - \\sigma(z))$.
 4. Quand on multiplie les réglages par $k$, la frontière bouge-t-elle ? Qu'est-ce qui change ?
+""")
+    with st.expander("Aller plus loin"):
+        st.markdown("""
+**À quoi sert la multiplication par $k$ ?**
+
+- La frontière ne bouge pas : le neurone prend **les mêmes décisions**, et le pourcentage de bonnes
+  réponses reste le même. Ce qui change, c'est sa **confiance**. Quand on augmente $k$, chaque réponse
+  s'éloigne de 0,5 : elle se rapproche de 1 du côté « admis » et de 0 du côté « refusé ». Le neurone
+  devient plus sûr de lui. Quand on diminue $k$, les réponses se rapprochent de 0,5 : il hésite davantage.
+  Seuls les candidats situés exactement sur la frontière gardent la réponse 0,5. Plus un candidat est
+  loin de la frontière, plus sa réponse est nette.
+- Le pourcentage de bonnes réponses ne voit pas cette différence, le coût la voit. C'est pour cela
+  que, dans l'onglet 3, on mesure l'erreur avec le coût : il récompense un neurone qui a raison avec assurance.
+- Être trop sûr de soi coûte cher aussi. Essayez $k = 5$ puis $k = 10$ avec les réglages 12, 8 et −10 :
+  le coût finit par remonter, à cause des candidats proches de la frontière sur lesquels le neurone se
+  trompe avec assurance.
+- Vous retrouverez cette idée dans l'onglet 4 : à la fin de l'apprentissage, le neurone ne déplace
+  presque plus sa frontière, il devient surtout plus sûr de lui.
 """)
     bloc_programme(PROGRAMME_2, "onglet2_sigmoide.py",
                    "Le programme affiche un tableau de valeurs de σ, puis vérifie la formule "
@@ -980,6 +1006,15 @@ on tirera les poids de départ au hasard.
         "ci-dessus. Les dérivées se calculent avec la règle de dérivation d'une fonction composée : "
         "la réponse est σ(z), et z dépend de $w_1$, $w_2$ et $b$.")
 
+    with st.expander("Après la question 7 d) : pourquoi les poids continuent-ils de grandir ?"):
+        st.markdown("""
+Entre 1 000 et 2 000 pas, $w_1$, $w_2$ et $b$ grandissent encore (par exemple de 17,9 ; 11,6 ; −14,7
+à 22,4 ; 14,7 ; −18,6), mais le rapport $w_1 / w_2$ reste à peu près le même, et la règle aussi.
+Les trois réglages sont presque multipliés par un même nombre $k$ : c'est la multiplication de l'onglet 2.
+La frontière ne bouge presque plus ; le neurone devient surtout **plus sûr de lui**, ce qui fait encore
+baisser le coût.
+""")
+
     with st.expander("Révéler la règle secrète du jury"):
         st.markdown("""
 Pour chaque candidat, le jury calcule la moyenne pondérée
@@ -1006,8 +1041,10 @@ with o5:
 <b>Pourquoi changer d'exemple ?</b>
 <ul style='margin-bottom:0'>
 <li>Pour le jury, une droite sépare les admis des refusés : un seul neurone suffit.</li>
-<li>Pour les plantes, celles qui poussent bien sont au milieu, entourées des autres : aucune droite ne
-peut les séparer.</li>
+<li>Pour les plantes, celles qui poussent bien (ronds verts) se trouvent dans une zone : ni trop froid,
+ni trop chaud, et assez humide. Sur le graphique, cette zone a des croix rouges à gauche (trop froid),
+à droite (trop chaud) et en bas (trop sec). Une droite coupe le plan en deux morceaux seulement : elle
+ne peut pas isoler cette zone.</li>
 <li>Il faut donc combiner plusieurs neurones : c'est un <b>réseau de neurones</b>.</li>
 </ul></div>
 """, unsafe_allow_html=True)
@@ -1023,6 +1060,9 @@ Ici, les données sont fictives : les étiquettes ont été fabriquées par une
 connaît pas (vous pourrez la découvrir en bas de l'onglet). Dans la réalité, elles viendraient
 d'observations sur de vraies plantes.
 """)
+    n_bien = int(POUSSE.sum())
+    st.markdown(f"Parmi les {len(POUSSE)} plantes, **{n_bien} poussent bien** ($y = 1$) et "
+                f"**{len(POUSSE) - n_bien} poussent mal** ($y = 0$).")
 
     # ---------------------------------------------------------------- Étape 1
     st.subheader("Étape 1. Un seul neurone ne suffit pas")
@@ -1161,40 +1201,7 @@ compte : selon le tirage, la descente peut s'arrêter dans un creux qui n'est p
 
     # ---------------------------------------------------------------- Étape 4
     st.divider()
-    st.subheader("Étape 4. Ce que fait chaque neurone caché")
-    st.markdown("""
-Chaque petite carte montre la réponse d'**un seul** neurone caché, $a_j$, pour toutes les températures
-et toutes les humidités : vert quand il répond près de 1, rouge quand il répond près de 0. Le poids $v_j$
-indiqué au-dessus dit comment le neurone de sortie l'utilise : un poids positif signifie « quand ce neurone
-répond 1, la plante a plus de chances de bien pousser », un poids négatif l'inverse.
-""")
-    ncol = min(h, 3)
-    nlig = (h + ncol - 1) // ncol
-    figc = make_subplots(rows=nlig, cols=ncol, horizontal_spacing=0.06, vertical_spacing=0.16,
-                         subplot_titles=[f"Neurone caché {j + 1}, poids vers la sortie v<sub>{j + 1}</sub> = {fr(R['W2'][j], 1)}"
-                                         for j in range(h)])
-    for j in range(h):
-        lig, col = j // ncol + 1, j % ncol + 1
-        figc.add_trace(go.Heatmap(x=gt, y=gh, z=A_grille[:, j].reshape(TT.shape), colorscale=ECHELLE,
-                                  zmin=0, zmax=1, showscale=False, hoverinfo="skip"), row=lig, col=col)
-        figc.add_trace(go.Scatter(x=TEMP[POUSSE == 1], y=HUM[POUSSE == 1], mode="markers", showlegend=False,
-                                  marker=dict(color="black", size=3, opacity=0.5), hoverinfo="skip"),
-                       row=lig, col=col)
-        xs, ys = droite_neurone(R, j)
-        if xs is not None:
-            figc.add_trace(go.Scatter(x=xs, y=ys, mode="lines", showlegend=False,
-                                      line=dict(dash="dot", width=2, color=COULEURS_N[j])), row=lig, col=col)
-        figc.update_xaxes(range=[0, 40], title_text="température", row=lig, col=col)
-        figc.update_yaxes(range=[0, 100], title_text="humidité" if col == 1 else None, row=lig, col=col)
-    figc.update_layout(height=150 + 290 * nlig, margin=dict(t=110),
-                       title=titre("La réponse de chaque neurone caché",
-                                   "Vert : le neurone répond près de 1. Rouge : près de 0. Pointillés : sa droite.<br>"
-                                   "Petits points noirs : les plantes qui poussent bien."))
-    figure(figc, "graphique_cartes")
-
-    # ---------------------------------------------------------------- Étape 5
-    st.divider()
-    st.subheader("Étape 5. Suivre le calcul pour une plante")
+    st.subheader("Étape 4. Suivre le calcul pour une plante")
     c_p1, c_p2 = partage([1, 2], "5_5")
     with c_p1:
         t_pl = st.slider("Température (°C)", 0.0, 40.0, 22.0, 0.5, key="t_pl")
@@ -1221,7 +1228,7 @@ répond 1, la plante a plus de chances de bien pousser », un poids négatif l'i
                     f"{'pousse bien' if ps > 0.5 else 'pousse mal'} »**.")
 
     with st.expander("Le calcul avec des matrices (maths expertes)"):
-        st.markdown("Les calculs de l'étape 5 s'écrivent avec des matrices. Si $x$ est le vecteur des deux entrées :")
+        st.markdown("Les calculs de l'étape 4 s'écrivent avec des matrices. Si $x$ est le vecteur des deux entrées :")
         st.latex(r"a = \sigma\left(W_1\, x + b_1\right) \qquad \text{puis} \qquad "
                  r"\text{réponse} = \sigma\left(W_2\, a + b_2\right)")
         st.latex(r"W_1 = " + matrice_latex(R["W1"]) + r"\qquad b_1 = " + matrice_latex(R["b1"].reshape(-1, 1)))
@@ -1245,12 +1252,7 @@ répond 1, la plante a plus de chances de bien pousser », un poids négatif l'i
 
 Étape 4
 
-6. Après l'entraînement avec 3 neurones, que « détecte » chaque neurone caché : trop froid, trop chaud, trop sec ?
-   Le signe de son poids $v_j$ est-il cohérent ?
-
-Étape 5
-
-7. Suivez le calcul pour une plante à 22 °C et 60 % d'humidité, puis à 35 °C et 60 %.
+6. Suivez le calcul pour une plante à 22 °C et 60 % d'humidité, puis à 35 °C et 60 %.
    Quelle réponse de neurone caché change le plus ? Pourquoi ?
 """)
     with st.expander("Révéler la règle des plantes"):
