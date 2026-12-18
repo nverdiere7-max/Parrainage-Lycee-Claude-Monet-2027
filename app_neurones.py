@@ -488,9 +488,35 @@ def partage(spec, nom):
     return st.container(key=f"partage_{nom}").columns(spec, gap="large")
 
 
+SITUATION = {"jury": dict(nom="Situation 1 – Le jury", couleur="#2e86c1", fond="#eaf2fb",
+                          texte="60 candidats fictifs, avec leur note d'écrit et leur note d'oral. "
+                                "Le neurone doit dire si chaque candidat est admis ou refusé."),
+             "plantes": dict(nom="Situation 2 – Les plantes", couleur="#229954", fond="#e9f7ef",
+                             texte="200 plantes fictives, avec la température et l'humidité de l'air. "
+                                   "Le réseau doit dire si chaque plante pousse bien ou mal.")}
+situation_courante = "jury"
+
+
+def bandeau(cle):
+    """Rappel, en haut d'un onglet, de la situation étudiée."""
+    global situation_courante
+    situation_courante = cle
+    S = SITUATION[cle]
+    st.markdown(f"<div style='border-left:8px solid {S['couleur']}; background:{S['fond']}; "
+                f"padding:0.6rem 1rem; border-radius:4px; margin-bottom:1rem'>"
+                f"<b style='color:{S['couleur']}'>{S['nom']}</b> · {S['texte']}</div>",
+                unsafe_allow_html=True)
+
+
+def signature():
+    """Mention en bas de chaque onglet."""
+    st.markdown("<hr style='margin:2rem 0 0.5rem 0'><p style='color:#555; text-align:center'>"
+                "Créé par Nathalie Verdière (LMAH, Université Le Havre Normandie) dans le cadre du parrainage d'une classe de terminale du lycée Claude Monet (2026/2027), en lien avec le projet ANR QUANTASTIC.</p>", unsafe_allow_html=True)
+
+
 def figure(fig, cle):
-    """Une figure dans un encadré."""
-    with st.container(border=True):
+    """Une figure dans un encadré, bordé de la couleur de la situation."""
+    with st.container(border=True, key=f"fig{situation_courante}_{cle}"):
         st.plotly_chart(fig, width="stretch", key=cle)
 
 
@@ -531,17 +557,35 @@ st.markdown("""
 [class*="st-key-partage"] [data-testid="stColumn"] [data-testid="stColumn"] + [data-testid="stColumn"] {
     border-left: none; padding-left: 0;
 }
+[class*="st-key-figjury"] { border-left: 6px solid #2e86c1 !important; }
+[class*="st-key-figplantes"] { border-left: 6px solid #229954 !important; }
 </style>
 """, unsafe_allow_html=True)
 
 
-o1, o2, o3, o4, o5 = st.tabs(["1. Un neurone", "2. La sigmoïde", "3. Mesurer l'erreur",
-                              "4. Apprendre tout seul", "5. La couche cachée"])
+st.markdown(f"""
+<div style='display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:0.5rem'>
+<div style='flex:1; min-width:260px; border-left:8px solid {SITUATION["jury"]["couleur"]};
+ background:{SITUATION["jury"]["fond"]}; padding:0.7rem 1rem; border-radius:4px'>
+<b style='color:{SITUATION["jury"]["couleur"]}'>Situation 1 – Le jury</b> (onglets 1 à 4)<br>
+Décider si un candidat est admis à partir de ses notes d'écrit et d'oral.
+<b>Un seul neurone suffit.</b></div>
+<div style='flex:1; min-width:260px; border-left:8px solid {SITUATION["plantes"]["couleur"]};
+ background:{SITUATION["plantes"]["fond"]}; padding:0.7rem 1rem; border-radius:4px'>
+<b style='color:{SITUATION["plantes"]["couleur"]}'>Situation 2 – Les plantes</b> (onglet 5)<br>
+Décider si une plante pousse bien à partir de la température et de l'humidité.
+<b>Un seul neurone ne suffit plus : il faut un réseau.</b></div>
+</div>
+""", unsafe_allow_html=True)
+
+o1, o2, o3, o4, o5 = st.tabs(["1. Jury : un neurone", "2. Jury : la sigmoïde", "3. Jury : l'erreur",
+                              "4. Jury : apprendre", "5. Plantes : un réseau de neurones"])
 
 # ------------------------------------------------------------------ Onglet 1
 with o1:
+    bandeau("jury")
     st.markdown("""
-Voici 60 candidats fictifs à un examen. Chacun a une note d'écrit et une note d'oral. Un jury,
+On considère 60 candidats fictifs à un examen. Chacun a une note d'écrit et une note d'oral. Un jury,
 fictif lui aussi, a décidé qui est admis : sur le graphique, les ronds verts sont admis, les croix
 rouges sont refusées.
 
@@ -609,6 +653,7 @@ ou « refusé » en se trompant le moins possible... et retrouver ainsi la règl
 
 # ------------------------------------------------------------------ Onglet 2
 with o2:
+    bandeau("jury")
     c_g, c_d = partage(2, "1_1")
     with c_g:
         st.markdown("La fonction sigmoïde transforme n'importe quel nombre $z$ en un nombre entre 0 et 1.")
@@ -658,6 +703,7 @@ chaque nombre $z$ est multiplié par $k$, puis passe dans la sigmoïde.
 
 # ------------------------------------------------------------------ Onglet 3
 with o3:
+    bandeau("jury")
     w1, w2, b = st.session_state["w1"], st.session_state["w2"], st.session_state["b"]
     p = neurone(X_EXAMEN, w1, w2, b)
     st.markdown("""
@@ -710,6 +756,7 @@ On trace ci-dessous la courbe de $C$ pour $w_1$ entre −20 et 20.
 
 # ------------------------------------------------------------------ Onglet 4
 with o4:
+    bandeau("jury")
     if "gd" not in st.session_state:
         st.session_state["gd"] = dict(w1=0.0, w2=0.0, b=0.0, historique=[])
 
@@ -952,8 +999,20 @@ Vérifiez-le !
 
 # ------------------------------------------------------------------ Onglet 5
 with o5:
+    bandeau("plantes")
+    st.markdown(f"""
+<div style='border:2px solid {SITUATION["plantes"]["couleur"]}; border-radius:6px; padding:0.7rem 1rem;
+ margin-bottom:1rem'>
+<b>Pourquoi changer d'exemple ?</b>
+<ul style='margin-bottom:0'>
+<li>Pour le jury, une droite sépare les admis des refusés : un seul neurone suffit.</li>
+<li>Pour les plantes, celles qui poussent bien sont au milieu, entourées des autres : aucune droite ne
+peut les séparer.</li>
+<li>Il faut donc combiner plusieurs neurones : c'est un <b>réseau de neurones</b>.</li>
+</ul></div>
+""", unsafe_allow_html=True)
     st.markdown("""
-Voici 200 plantes fictives. Pour chacune, on connaît la température et l'humidité de l'air, et si
+On considère 200 plantes fictives. Pour chacune, on connaît la température et l'humidité de l'air, et si
 elle pousse bien (rond vert) ou mal (croix rouge). Le but : construire un réseau qui, à partir de la
 température et de l'humidité, prévoit si une plante va bien pousser.
 
@@ -1220,3 +1279,5 @@ d'Arnaud Bodin et François Recher (collection Exo7, en accès libre), en partic
 - le chapitre 8, « Descente de gradient » (onglet 4) ;
 - le chapitre 9, « Rétropropagation » (comment le réseau de l'onglet 5 calcule ses dérivées).
 """)
+
+signature()

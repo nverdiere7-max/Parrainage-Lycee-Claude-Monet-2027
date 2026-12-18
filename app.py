@@ -169,6 +169,12 @@ st.title("Emballement thermique dans un réacteur chimique")
 
 SEUIL_DANGER = 60  # limite de sécurité (°C) utilisée pour classer les essais de l'enquête
 
+def signature():
+    """Mention en bas de chaque onglet."""
+    st.markdown("<hr style='margin:2rem 0 0.5rem 0'><p style='color:#555; text-align:center'>"
+                "Créé par Nathalie Verdière (LMAH, Université Le Havre Normandie) dans le cadre du parrainage d'une classe de terminale du lycée Claude Monet (2026/2027), en lien avec le projet ANR QUANTASTIC.</p>", unsafe_allow_html=True)
+
+
 onglet_exp, onglet_enquete, onglet_simu, onglet_seuil = st.tabs(
     ["L'expérience", "Enquête : reconnaître un emballement",
      "Simulation d'un scénario", "À partir de quand y a-t-il un problème ?"])
@@ -243,11 +249,11 @@ va vite, donc plus elle produit de chaleur... et plus il fait chaud. L'emballeme
 produite l'emporte durablement sur la chaleur évacuée.
 """)
 
-    st.header("Lien avec le cours de terminale")
+    st.header("Lien avec les mathématiques et la physique-chimie de terminale")
 
     st.subheader("Quantité de matière ou concentration ?")
     st.markdown(f"""
-Le cours travaille avec la concentration $[A]$ et la vitesse $v = -\\dfrac{{d[A]}}{{dt}} = k\\,[A]$.
+En terminale, on travaille avec la concentration $[A]$ et la vitesse $v = -\\dfrac{{d[A]}}{{dt}} = k\\,[A]$.
 Ici, on travaille avec la quantité de matière $n$. Comme le volume $V$ du mélange ne change pas
 pendant la réaction, $n = [A] \\times V$, et les deux écritures sont équivalentes :
 """)
@@ -319,7 +325,7 @@ méthode d'Euler, avec une méthode plus précise.
     st.markdown("""
 Le terme $U_A\\,(T - T_e)$ est la loi de Newton : le mélange cède d'autant plus de chaleur à l'enveloppe
 qu'il est plus chaud qu'elle. Quand tout l'anhydride a réagi, il n'y a plus de chaleur produite, et le
-bilan thermique devient une équation du cours de mathématiques, de la forme $y' = ay + b$ :
+bilan thermique devient une équation différentielle de la forme $y' = ay + b$ :
 """)
     st.latex(r"C_{\text{th}}\,\frac{dT}{dt} = -U_A\,(T - T_e) \qquad \Longrightarrow \qquad "
              r"T(t) = T_e + (T_1 - T_e)\, e^{-(t - t_1)/\theta} \quad \text{avec} \quad "
@@ -682,3 +688,6 @@ On voit ainsi d'un coup d'œil quelles valeurs du paramètre sont sans danger et
 6. Juste au-dessus de la valeur critique, regardez la courbe examinée : à quel moment aurait-on pu
    deviner, avant le seuil, que l'essai allait mal finir ?
 """)
+
+# Mention tout en bas de la page, sous les onglets
+signature()
